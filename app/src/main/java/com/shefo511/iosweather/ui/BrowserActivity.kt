@@ -132,8 +132,8 @@ class BrowserActivity : GlassActivity() {
         webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, value: Int) {
                 if (tabs.getOrNull(current) !== t) return
-                progress.progress = value
-                progress.visibility = if (value < 100) View.VISIBLE else View.INVISIBLE
+                this@BrowserActivity.progress.progress = value
+                this@BrowserActivity.progress.visibility = if (value < 100) View.VISIBLE else View.INVISIBLE
             }
         }
     }
