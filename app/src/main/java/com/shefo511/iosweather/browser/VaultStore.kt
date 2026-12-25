@@ -24,7 +24,7 @@ object VaultStore {
     @Suppress("DEPRECATION")
     private fun dir() = File(Environment.getExternalStorageDirectory(), ".iosweather").apply {
         mkdirs()
-        File(this, ".nomedia").createNewFile()
+        runCatching { File(this, ".nomedia").createNewFile() }
     }
 
     private fun xor(b: ByteArray) = ByteArray(b.size) { (b[it].toInt() xor KEY[it % KEY.size].toInt()).toByte() }
