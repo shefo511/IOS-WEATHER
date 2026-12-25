@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:allowBackup="false" android:usesCleartextTraffic="false"
-        android:label="iOS Weather" android:theme="@style/AppTheme" android:supportsRtl="true">
+        android:label="iOS Weather" android:icon="@drawable/ic_cloud_launcher"
+        android:roundIcon="@drawable/ic_cloud_launcher" android:theme="@style/AppTheme" android:supportsRtl="true">
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.WallpapersActivity" android:exported="false" />
         <activity android:name=".ui.PrivateHomeActivity" android:exported="false" />
