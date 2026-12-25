@@ -63,6 +63,6 @@ jobs:
           name: iOS Weather v${{ env.VERSION_NAME }}
           body: |
             Signed release. Download app-release.apk.
-            If you have v0.1.0 installed, uninstall it once first (signing key changed).
+            Updates in place over v0.2.0. From v0.1.0, uninstall once first.
           files: app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true

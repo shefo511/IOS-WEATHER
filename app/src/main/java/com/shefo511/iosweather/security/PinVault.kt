@@ -63,4 +63,14 @@ class PinVault(private val prefs: android.content.SharedPreferences) {
             .setKeySize(256).setRandomizedEncryptionRequired(true).build())
         return generator.generateKey()
     }
+
+    /** Verification with lockout; blocking, call off the main thread. */
+    fun tryPin(prefs: android.content.SharedPreferences, pin: String): Boolean {
+        if (System.currentTimeMillis() < prefs.getLong("until", 0)) return false
+        val ok = verify(pin.toCharArray())
+        val fails = if (ok) 0 else prefs.getInt("fails", 0) + 1
+        prefs.edit().putInt("fails", fails)
+            .putLong("until", System.currentTimeMillis() + Throttle.delayMs(fails)).apply()
+        return ok
+    }
 }

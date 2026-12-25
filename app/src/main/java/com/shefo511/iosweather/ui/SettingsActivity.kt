@@ -7,31 +7,27 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.shefo511.iosweather.update.Updater
 import android.widget.LinearLayout
-import androidx.appcompat.app.AppCompatActivity
 import com.shefo511.iosweather.BuildConfig
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : GlassActivity() {
     private lateinit var status: android.widget.TextView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = GlassUi.page(this)
-        GlassUi.add(root, GlassUi.text(this, "Settings", 30f, GlassUi.TEXT, true), 18)
-        val about = GlassUi.card(this)
-        GlassUi.add(about, GlassUi.text(this, "iOS Weather", 18f, GlassUi.TEXT, true), 4)
-        GlassUi.add(about, GlassUi.text(this, "Version " + BuildConfig.VERSION_NAME, 13f, GlassUi.MUTED), 0)
-        GlassUi.add(root, about, 14)
-        val update = GlassUi.card(this)
-        GlassUi.add(update, GlassUi.text(this, "Software Update", 17f, GlassUi.TEXT, true), 4)
-        status = GlassUi.text(this, "Check GitHub for the latest release.", 13f, GlassUi.MUTED)
-        GlassUi.add(update, status, 10)
-        GlassUi.add(update, GlassUi.button(this, "Check for Updates") { checkUpdates(update) }, 0)
-        GlassUi.add(root, update, 14)
-        GlassUi.add(root, GlassUi.text(this, "Dark appearance is always enabled.", 12f, GlassUi.MUTED), 0)
-        setContentView(root)
+        val root = screen()
+        GlassUi.add(root, GlassUi.text(this, "Settings", 32f, GlassUi.TEXT, true), 16)
+        val general = glassGroup()
+        general.addView(row("Wallpaper") { startActivity(Intent(this, WallpapersActivity::class.java)) })
+        general.addView(row("Change Passcode") { startActivity(Intent(this, PasscodeActivity::class.java)) })
+        GlassUi.add(root, general, 16)
+        val update = glassGroup()
+        update.addView(row("Check for Updates") { checkUpdates(update) })
+        status = GlassUi.text(this, "Version " + BuildConfig.VERSION_NAME, 13f, GlassUi.MUTED)
+        GlassUi.add(update, status, 12)
+        GlassUi.add(root, update, 0)
     }
     private var action: android.view.View? = null
 
@@ -58,7 +54,7 @@ class SettingsActivity : AppCompatActivity() {
                         status.text = tag + " has no installable file yet."
                     } else {
                         status.text = "Available: " + tag
-                        val button = GlassUi.button(this, "Download and install") {
+                        val button = row("Download and install") {
                             download(apk.getString("browser_download_url"), apk.optString("digest"))
                         }
                         action = button

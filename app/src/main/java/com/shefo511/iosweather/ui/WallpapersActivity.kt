@@ -1,37 +1,45 @@
 package com.shefo511.iosweather.ui
 
-import android.content.Intent
+import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
+import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 
-class WallpapersActivity : AppCompatActivity() {
-    private val prefs by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
+class WallpapersActivity : GlassActivity() {
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let {
-            contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            prefs.edit().putString("wallpaper_uri", it.toString()).apply()
-            android.widget.Toast.makeText(this, "Wallpaper imported and selected", 0).show()
+            val ok = runCatching { Walls.import(this, it) }.isSuccess
+            done(if (ok) "Wallpaper set" else "Could not open this image")
         }
     }
+
+    private fun done(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        onResume()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = GlassUi.page(this)
-        GlassUi.add(root, GlassUi.text(this, "Wallpapers", 30f, GlassUi.TEXT, true), 6)
-        GlassUi.add(root, GlassUi.text(this, "Original abstract presets. Imported images stay on your device.", 13f, GlassUi.MUTED), 20)
-        listOf("Midnight blue" to 0xFF182B50.toInt(), "Violet horizon" to 0xFF392A55.toInt(),
-            "Ocean glass" to 0xFF123F4C.toInt(), "Graphite" to 0xFF292D38.toInt()).forEach { pair ->
-            val item = GlassUi.card(this, 20)
-            item.setBackgroundColor(pair.second)
-            item.addView(GlassUi.text(this, pair.first, 16f, GlassUi.TEXT, true))
-            item.setOnClickListener {
-                prefs.edit().putString("wallpaper_preset", pair.first).remove("wallpaper_uri").apply()
-                android.widget.Toast.makeText(this, "Wallpaper selected", 0).show()
+        val root = screen()
+        GlassUi.add(root, GlassUi.text(this, "Wallpaper", 32f, GlassUi.TEXT, true), 16)
+        Walls.presets.chunked(3).forEach { group ->
+            val line = LinearLayout(this)
+            group.forEach { (name, colors) ->
+                val tile = GlassUi.text(this, name, 12f, GlassUi.TEXT, true).apply {
+                    gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    setPadding(0, 0, 0, dp(10))
+                    background = BitmapDrawable(resources, Walls.render(colors, 180, 320))
+                    clipToOutline = true
+                    setOnClickListener { Walls.select(context, name); done("Wallpaper set") }
+                }
+                line.addView(tile, LinearLayout.LayoutParams(0, dp(170), 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
             }
-            GlassUi.add(root, item, 12)
+            GlassUi.add(root, line, 10)
         }
-        GlassUi.add(root, GlassUi.button(this, "＋   Import from device") { picker.launch(arrayOf("image/*")) }, 8)
-        setContentView(root)
+        val more = glassGroup()
+        more.addView(row("Choose from your photos") { picker.launch(arrayOf("image/*")) })
+        GlassUi.add(root, more, 0)
     }
 }

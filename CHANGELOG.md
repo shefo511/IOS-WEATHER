@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+- Liquid Glass vault: new home, Settings, wallpapers (6 presets + own photo, now actually applied).
+- iOS-style passcode screen; change passcode (requires old one).
+
 ## 0.2.0
 - Signed release APK with a permanent key.
 - In-app update download with SHA-256 and signer checks.
