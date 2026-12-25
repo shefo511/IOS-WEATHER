@@ -5,6 +5,7 @@ plugins {
 android {
     namespace = "com.shefo511.iosweather"
     compileSdk = 35
+    buildFeatures { buildConfig = true }
     defaultConfig {
         applicationId = "com.shefo511.iosweather"
         minSdk = 29
