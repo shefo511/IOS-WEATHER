@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 class PrivateHomeActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         val root = GlassUi.page(this)
         GlassUi.add(root, GlassUi.text(this, "Private Space", 30f, GlassUi.TEXT, true), 4)
         GlassUi.add(root, GlassUi.text(this, "Your personal space", 14f, GlassUi.MUTED), 24)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+- Signed release APK with a permanent key.
+- In-app update download with SHA-256 and signer checks.
+- PIN lockout; unlock input no longer shows passcode UI; no keypad on first launch.
+
 ## 0.1.1-dev — 2026-12-25
 
 ### Visual and interaction redesign

@@ -13,6 +13,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.shefo511.iosweather.security.PinVault
+import com.shefo511.iosweather.security.Throttle
 
 class WeatherActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
@@ -20,6 +21,7 @@ class WeatherActivity : AppCompatActivity() {
     private lateinit var keypad: LinearLayout
     private lateinit var dots: TextView
     private lateinit var heading: TextView
+    private lateinit var subtitle: TextView
     private lateinit var vault: PinVault
     private val digits = StringBuilder()
     private var stage = 0
@@ -32,7 +34,6 @@ class WeatherActivity : AppCompatActivity() {
         window.decorView.systemUiVisibility = 0
         vault = PinVault(getSharedPreferences("secure_pin", MODE_PRIVATE))
         buildWeather()
-        if (!vault.isConfigured()) root.post { openKeypad() }
     }
 
     private fun buildWeather() {
@@ -51,7 +52,7 @@ class WeatherActivity : AppCompatActivity() {
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val cityBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        GlassUi.add(cityBlock, GlassUi.text(this, "FRIDAY, DECEMBER 25", 10f, 0xFFD7E5F8.toInt(), true), 2)
+        GlassUi.add(cityBlock, GlassUi.text(this, java.text.SimpleDateFormat("EEEE, MMMM d", java.util.Locale.US).format(java.util.Date()).uppercase(), 10f, 0xFFD7E5F8.toInt(), true), 2)
         GlassUi.add(cityBlock, GlassUi.text(this, "Cairo", 30f, 0xFFFFFFFF.toInt(), true), 0)
         top.addView(cityBlock)
         val location = GlassUi.glassText(this, "⌖  EGYPT", 10f, 0xFFEAF3FF.toInt(), true).apply {
@@ -122,7 +123,7 @@ class WeatherActivity : AppCompatActivity() {
         }
         heading = GlassUi.text(this, "", 17f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }
         GlassUi.add(keypad, heading, 5)
-        val subtitle = GlassUi.text(this, "Enter your 4-digit passcode", 11f, 0xFFC2D1E5.toInt()).apply { gravity = Gravity.CENTER }
+        subtitle = GlassUi.text(this, "Enter your 4-digit passcode", 11f, 0xFFC2D1E5.toInt()).apply { gravity = Gravity.CENTER }
         GlassUi.add(keypad, subtitle, 9)
         dots = GlassUi.text(this, "○     ○     ○     ○", 19f, 0xFFF4F8FF.toInt()).apply { gravity = Gravity.CENTER }
         GlassUi.add(keypad, dots, 9)
@@ -165,7 +166,14 @@ class WeatherActivity : AppCompatActivity() {
     }
 
     private fun updateKeypadText() {
-        heading.text = when (stage) { 0 -> "Create Passcode"; 1 -> "Confirm Passcode"; else -> "Enter Passcode" }
+        if (stage == 2) {
+            // Looks like ordinary search input: nothing hints at a passcode.
+            heading.text = "⌕   $digits"
+            dots.visibility = View.GONE
+            subtitle.visibility = View.GONE
+            return
+        }
+        heading.text = if (stage == 0) "Create Passcode" else "Confirm Passcode"
         dots.text = (0 until 4).joinToString("     ") { if (it < digits.length) "●" else "○" }
     }
 
@@ -175,7 +183,7 @@ class WeatherActivity : AppCompatActivity() {
             updateKeypadText()
             return
         }
-        if (key.isEmpty() || digits.length >= 4) return
+        if (keypad.parent == null || key.isEmpty() || digits.length >= 4) return
         digits.append(key)
         updateKeypadText()
         if (digits.length == 4) {
@@ -207,14 +215,26 @@ class WeatherActivity : AppCompatActivity() {
                 }
             }
             else -> {
-                val candidate = digits.toString()
+                val candidate = digits.toString().toCharArray()
+                digits.clear()
                 root.removeView(keypad)
-                if (vault.verify(candidate.toCharArray())) {
-                    startActivity(Intent(this, PrivateHomeActivity::class.java))
-                } else {
-                    search.text = "⌕    Search city"
-                    Toast.makeText(this, "No results found", Toast.LENGTH_SHORT).show()
-                }
+                unlock(candidate)
+            }
+        }
+    }
+
+    private fun unlock(candidate: CharArray) {
+        val prefs = getSharedPreferences("secure_pin", MODE_PRIVATE)
+        fun noResults() = Toast.makeText(this, "No results found", Toast.LENGTH_SHORT).show()
+        // Locked out: answer exactly like a failed city search.
+        if (System.currentTimeMillis() < prefs.getLong("until", 0)) return noResults()
+        kotlin.concurrent.thread {
+            val ok = vault.verify(candidate)
+            val fails = if (ok) 0 else prefs.getInt("fails", 0) + 1
+            prefs.edit().putInt("fails", fails)
+                .putLong("until", System.currentTimeMillis() + Throttle.delayMs(fails)).apply()
+            runOnUiThread {
+                if (ok) startActivity(Intent(this, PrivateHomeActivity::class.java)) else noResults()
             }
         }
     }
