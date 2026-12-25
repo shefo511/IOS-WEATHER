@@ -12,7 +12,7 @@ class Panel(a: Activity, title: String, buttons: List<Ios.Item>) {
     val body = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(12), 0, a.dp(12), a.dp(12)) }
 
     init {
-        val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF000000.toInt()) }
+        val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = android.graphics.drawable.BitmapDrawable(a.resources, Walls.current(a).second) }
         root.addView(GlassUi.text(a, title, 28f, GlassUi.TEXT, true).apply { setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(10)) })
         root.addView(ScrollView(a).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
         val bar = LinearLayout(a).apply { setBackgroundColor(Ios.SURFACE) }
@@ -31,6 +31,6 @@ class Panel(a: Activity, title: String, buttons: List<Ios.Item>) {
         dialog.window?.setLayout(-1, -1)
     }
 
-    fun show() = apply { dialog.show() }
+    fun show() = apply { dialog.show(); body.post { Motion.stagger(body) } }
     fun dismiss() = dialog.dismiss()
 }

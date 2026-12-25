@@ -10,8 +10,8 @@ android {
         applicationId = "com.shefo511.iosweather"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.6.0"
+        versionCode = 8
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val keystore = System.getenv("KEYSTORE_FILE")

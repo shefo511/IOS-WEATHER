@@ -46,6 +46,7 @@ class BrowserActivity : GlassActivity() {
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private val prefs by lazy { getSharedPreferences("browser", MODE_PRIVATE) }
     private val tab get() = tabs[current]
+    private val blocking get() = prefs.getBoolean("blocker", true)
     private val engine get() = prefs.getString("engine", "Google")!!
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,7 +79,7 @@ class BrowserActivity : GlassActivity() {
         ready = true
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(GlassUi.BG)
+            background = android.graphics.drawable.BitmapDrawable(resources, Walls.current(context).second)
         }
         address = EditText(this).apply {
             hint = "Search or enter website"
@@ -102,7 +103,7 @@ class BrowserActivity : GlassActivity() {
         root.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
         holder = FrameLayout(this)
         root.addView(holder, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bar = LinearLayout(this).apply { setBackgroundColor(Ios.SURFACE); gravity = Gravity.CENTER_VERTICAL }
+        val bar = LinearLayout(this).apply { background = GlassDrawable(this, dp(26).toFloat()); gravity = Gravity.CENTER_VERTICAL }
         fun key(name: String, action: () -> Unit) = Ios.icon(this, name, Ios.BLUE, action).also {
             bar.addView(it, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
@@ -118,9 +119,9 @@ class BrowserActivity : GlassActivity() {
         bar.addView(FrameLayout(this).apply { addView(tabButton, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)) },
             LinearLayout.LayoutParams(0, dp(48), 1f))
         key("more") { menu() }
-        root.addView(bar)
+        root.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(4), dp(10), dp(8)) })
         content = root
-        home = ScrollView(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        home = ScrollView(this).apply { background = android.graphics.drawable.BitmapDrawable(resources, Walls.current(context).second) }
         insets(root)
         setContentView(root)
         androidx.core.view.ViewCompat.requestApplyInsets(root)
@@ -142,10 +143,22 @@ class BrowserActivity : GlassActivity() {
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
         webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-                request.url.scheme != "http" && request.url.scheme != "https"
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.scheme != "http" && request.url.scheme != "https") return true
+                // Ad pages that take over the tab usually end in "connection refused".
+                return blocking && ADS.containsMatchIn(request.url.host.orEmpty())
+            }
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (!request.isForMainFrame || tabs.getOrNull(current) !== t || isFinishing) return
+                val failed = request.url.toString()
+                Ios.sheet(this@BrowserActivity, "Cannot open ${request.url.host}: ${error.description}", listOf(
+                    Ios.Item("Try again") { view.loadUrl(failed) },
+                    Ios.Item("Go back") { if (view.canGoBack()) view.goBack() else goHome() }))
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val link = request.url.toString()
+                if (blocking && !request.isForMainFrame && ADS.containsMatchIn(request.url.host.orEmpty()))
+                    return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
                 if (MEDIA.containsMatchIn(link) && !ADS.containsMatchIn(request.url.host.orEmpty()) && t.media.size < 40)
                     t.media.add(link)
                 return null
@@ -199,6 +212,7 @@ class BrowserActivity : GlassActivity() {
             if (tab.url.isNotEmpty()) web.loadUrl(tab.url)
         }
         holder.addView(web)
+        Motion.rise(web, 0, 18f)
         if (tab.url.isEmpty()) showHome()
         // Keep at most three live pages; others reload from their URL.
         tabs.filter { it.web != null && it !== tab }.dropLast(2).forEach { it.web?.destroy(); it.web = null }
@@ -280,6 +294,7 @@ class BrowserActivity : GlassActivity() {
         if (column.childCount == 0) column.addView(GlassUi.text(this, "Search or enter a website above", 15f, GlassUi.MUTED))
         home.addView(column)
         holder.addView(home)
+        column.post { Motion.stagger(column) }
     }
 
     private fun section(column: LinearLayout, title: String, file: String) {
@@ -470,6 +485,10 @@ class BrowserActivity : GlassActivity() {
                     Ios.Item(name) { prefs.edit().putString("engine", name).apply() }
                 })
             },
+            Ios.Item(if (blocking) "Ad blocker: On" else "Ad blocker: Off") {
+                prefs.edit().putBoolean("blocker", !blocking).apply()
+                tab.web?.reload()
+            },
             Ios.Item("Copy link") {
                 (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                     .setPrimaryClip(android.content.ClipData.newPlainText("link", tab.url))
@@ -537,6 +556,6 @@ class BrowserActivity : GlassActivity() {
 
     private companion object {
         val MEDIA = Regex("\\.(mp4|m4v|webm|mov|mkv|m3u8|mp3|m4a)(\\?|$)", RegexOption.IGNORE_CASE)
-        val ADS = Regex("doubleclick|googlesyndication|adservice|exoclick|adnxs|popads|trafficjunky|juicyads|(^|\\.)ads?\\.")
+        val ADS = Regex("doubleclick|googlesyndication|googleadservices|popcash|propellerads|onclickads|onclkds|adsterra|hilltopads|clickadu|mgid\\.|taboola|outbrain|adservice|exoclick|adnxs|popads|trafficjunky|juicyads|(^|\\.)ads?\\.")
     }
 }

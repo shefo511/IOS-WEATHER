@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+- New weather screen; full-screen search with iOS glass keyboard. After setup the passcode is typed in the search bar (4 digits).
+- Smoother blur, theme on all screens (custom photo stays inside the vault), animations.
+- Built-in ad blocker, blocks ad redirects, retry sheet on page errors.
+
 ## 0.6.0
 - Tab grid with previews; history pages with Clear all.
 - Better video detection, size and frame per item, small ad files hidden, unencrypted HLS.

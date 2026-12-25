@@ -48,10 +48,34 @@ object Walls {
         val custom = if (file(c).exists()) BitmapFactory.decodeFile(file(c).path) else null
         val name = prefs(c).getString("wallpaper_preset", null)
         val sharp = custom ?: render((presets.firstOrNull { it.first == name } ?: presets[0]).second, 540, 1170)
-        val small = Bitmap.createScaledBitmap(sharp, 18, 39, true)
-        val soft = Bitmap.createScaledBitmap(small, 135, 292, true)
+        val soft = blur(Bitmap.createScaledBitmap(sharp, 108, 234, true), 7)
         (sharp to soft).also { cache = it }
     }
+
+    private fun blur(source: Bitmap, radius: Int): Bitmap {
+        val w = source.width
+        val h = source.height
+        var input = IntArray(w * h).also { source.getPixels(it, 0, w, 0, 0, w, h) }
+        var output = IntArray(w * h)
+        repeat(6) { pass ->
+            val across = pass % 2 == 0
+            for (y in 0 until h) for (x in 0 until w) {
+                var r = 0; var g = 0; var b = 0
+                for (k in -radius..radius) {
+                    val p = if (across) input[y * w + (x + k).coerceIn(0, w - 1)] else input[(y + k).coerceIn(0, h - 1) * w + x]
+                    r += p shr 16 and 255; g += p shr 8 and 255; b += p and 255
+                }
+                val n = radius * 2 + 1
+                output[y * w + x] = Color.rgb(r / n, g / n, b / n)
+            }
+            input = output.also { output = input }
+        }
+        return Bitmap.createBitmap(input, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /** Theme for screens outside the vault: the chosen preset, never the user's own photo. */
+    fun publicWall(c: Context) = render(
+        (presets.firstOrNull { it.first == prefs(c).getString("wallpaper_preset", null) } ?: presets[0]).second, 540, 1170)
 
     fun select(c: Context, name: String) {
         file(c).delete()
@@ -146,6 +170,7 @@ open class GlassActivity : AppCompatActivity() {
         root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         insets(scroll)
         setContentView(root)
+        column.post { Motion.stagger(column) }
         return column
     }
 

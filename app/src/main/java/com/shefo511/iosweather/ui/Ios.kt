@@ -28,8 +28,7 @@ object Ios {
         v.setOnTouchListener { view, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> view.animate().scaleX(.95f).scaleY(.95f).alpha(.7f).setDuration(80).start()
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(160).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> Motion.spring(view)
             }
             false
         }
@@ -122,6 +121,8 @@ object Ios {
             setLayout(a.resources.displayMetrics.widthPixels - a.dp(16), -2)
             attributes = attributes.apply { y = a.dp(12) }
         }
+        Motion.blurBehind(dialog)
         dialog.show()
+        Motion.rise(dialog.window!!.decorView, 0, 160f)
     }
 }
