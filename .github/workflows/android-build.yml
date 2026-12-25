@@ -1,4 +1,4 @@
-name: Android Build
+name: Android Build and Release
 on:
   push:
     branches: [ main ]
@@ -6,7 +6,7 @@ on:
     branches: [ main ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,13 +27,34 @@ jobs:
           packages: platform-tools
       - name: Install Android platform
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Read app version
+        run: |
+          VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          test -n "$VERSION_NAME"
       - name: Run unit tests
         run: gradle testDebugUnitTest
       - name: Build debug APK
         run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
         with:
           name: ios-weather-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      # Publish only when the commit message explicitly contains [release].
+      # Ordinary development commits still build and upload CI artifacts, but do not create releases.
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION_NAME }}
+          name: iOS Weather v${{ env.VERSION_NAME }}
+          body: |
+            iOS Weather Android release v${{ env.VERSION_NAME }}.
+
+            Download app-debug.apk and install it on Android.
+            This is currently a debug-signed build; stable in-place upgrades require the project's permanent signing key.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
