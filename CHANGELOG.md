@@ -13,8 +13,7 @@
 - GitHub Actions workflow for unit tests, debug APK build, and artifact upload.
 
 ### Build status
-- Initial CI attempts stopped in the Android SDK setup action; Gradle tests and APK assembly did not run.
-- Workflow updated to use the GitHub runner's preinstalled Android SDK manager directly. Verification is pending.
-- No successful APK build, device test, or GitHub Release is claimed.
+- Initial CI attempts stopped before Gradle execution during Android SDK bootstrap. The default setup action requested the obsolete SDK package `tools`; the workflow now requests only `platform-tools` and explicitly installs API 35/build-tools 35.0.0.
+- CI verification is pending. No successful APK build, device test, or GitHub Release is claimed.
 - Debug APK is development-only and does not establish a stable production signing identity.
 - In-app APK download/install, wallpaper preview/application, PIN throttling, and production release signing remain incomplete.

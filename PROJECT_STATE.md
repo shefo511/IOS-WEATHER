@@ -8,7 +8,7 @@ Last updated: 2026-12-25
 - Confirmed Android Application ID: **com.shefo511.iosweather** (fixed; do not change).
 - Native Android implementation: Kotlin + AndroidX, modular Activity/feature structure.
 - Minimum SDK: Android 10 / API 29. Compile/target SDK: 35 (Android 15); newer Android releases rely on platform compatibility and require follow-up device testing.
-- Current milestone: initial Android source foundation committed; CI SDK bootstrap issue is being corrected.
+- Current milestone: initial Android source foundation committed; CI workflow is being stabilized.
 - No production APK release or production signing identity has been established.
 
 ## 2. Product and UX decisions
@@ -32,7 +32,7 @@ Last updated: 2026-12-25
 - [x] Original abstract wallpaper presets and system image-picker import foundation.
 - [x] GitHub latest-release check foundation.
 - [x] GitHub Actions workflow added for tests, debug APK build, and artifact upload.
-- [ ] CI build and tests verified. Initial workflow attempts failed during Android SDK setup before Gradle tests/build ran; workflow now uses the runner-provided SDK manager directly.
+- [ ] CI build and tests verified. Initial CI attempts stopped before Gradle: the Android setup action requested the obsolete SDK package `tools`, and a manual SDK bootstrap attempt did not complete. Workflow now configures the Android setup action to install only `platform-tools`; verification is pending.
 - [ ] Real-device install, UI, PIN success/failure, wallpaper import, and update behavior verified.
 - [ ] Production signing key custody and signed release workflow.
 - [ ] Update client direct APK download, install-permission handling, progress, and release notes.
