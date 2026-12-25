@@ -5,7 +5,7 @@
 - Passcode: 4 digits, iOS lock-screen style, custom number pad only. No city-search keyboard.
 - Vault home is iOS-like with only Settings (wallpaper, change passcode, updates).
 - Wallpapers: original presets or user photo, applied inside the vault only.
-- Browser: ACTIVE (full spec from user). No release until complete.
+- Browser: ACTIVE (full spec from user). 0.4.0 released early at user request.
 - Storage: hidden /.iosweather in shared storage (.nomedia), survives uninstall; media not encrypted, only extension changed; index/history scrambled.
 - Done: engine, address bar, tabs + restore, bookmarks, history, search history, engine choice.
 - Todo: downloads + video, private tabs, browser settings, tab previews, bookmark folders/rename, multi-delete, suggestions, site permissions, file upload, fullscreen video, offline/SSL error page, Safari glass polish.

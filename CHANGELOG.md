@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+- Private browser (first stage): tabs, session restore, bookmarks, history, search history, engine choice.
+- Data kept in a hidden storage folder. Downloads and private tabs not included yet.
+
 ## 0.3.1
 - Vault locks again when the app leaves the screen or is restarted by Android.
 
