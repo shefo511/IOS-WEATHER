@@ -7,7 +7,7 @@ Deliver a reliable first APK before expanding the private app collection.
 - [x] Confirm stable Application ID: `com.shefo511.iosweather`.
 - [x] Native Kotlin/AndroidX Gradle project structure.
 - [x] GitHub Actions debug build and unit-test workflow added.
-- [ ] Verify first CI build and fix all build errors.
+- [ ] Verify CI build and tests; initial runs failed in Android SDK setup before Gradle ran, and workflow has been adjusted to use runner-provided SDK tools.
 - [ ] Publish installable development artifact after CI succeeds.
 
 ## Stage 1 — First usable APK
