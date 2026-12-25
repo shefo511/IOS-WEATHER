@@ -165,6 +165,14 @@ open class GlassActivity : AppCompatActivity() {
 
 fun Context.dp(n: Int) = GlassUi.dp(this, n)
 
+fun Activity.askNotifications() {
+    if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        VaultLock.external = true
+        requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
+    }
+}
+
 fun insets(view: View) = ViewCompat.setOnApplyWindowInsetsListener(view) { v, i ->
     val bars = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
     v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -180,4 +188,5 @@ fun Activity.glassGroup(radius: Int = 26) = LinearLayout(this).apply {
 fun Activity.row(label: String, action: () -> Unit) = GlassUi.text(this, label + "    ›", 17f).apply {
     setPadding(0, dp(15), 0, dp(15))
     setOnClickListener { action() }
+    Ios.press(this)
 }

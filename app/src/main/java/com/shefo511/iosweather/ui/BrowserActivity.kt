@@ -15,6 +15,15 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.*
 import android.widget.*
+import kotlin.concurrent.thread
+import java.net.URL
+import com.shefo511.iosweather.download.Downloads
+import android.view.WindowManager
+import android.view.ViewGroup
+import android.graphics.Canvas
+import android.graphics.BitmapFactory
+import android.content.res.Configuration
+import android.content.pm.ActivityInfo
 import com.shefo511.iosweather.browser.Address
 import com.shefo511.iosweather.browser.VaultStore
 import org.json.JSONObject
@@ -28,7 +37,11 @@ class BrowserActivity : GlassActivity() {
     private lateinit var address: EditText
     private lateinit var holder: FrameLayout
     private lateinit var progress: ProgressBar
+    private lateinit var content: LinearLayout
     private lateinit var tabButton: TextView
+    private lateinit var home: ScrollView
+    private var fullscreen: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private val prefs by lazy { getSharedPreferences("browser", MODE_PRIVATE) }
     private val tab get() = tabs[current]
     private val engine get() = prefs.getString("engine", "Google")!!
@@ -78,28 +91,38 @@ class BrowserActivity : GlassActivity() {
             setPadding(dp(16), dp(10), dp(16), dp(10))
             setOnEditorActionListener { _, _, _ -> go(text.toString()); true }
         }
-        root.addView(address, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(8), dp(10), dp(6)) })
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        address.background = Ios.round(this, Ios.CELL, 14)
+        top.addView(address, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(Ios.icon(this, "reload") { tab.web?.reload() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        root.addView(top, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(8), dp(6), dp(6)) })
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         root.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
         holder = FrameLayout(this)
         root.addView(holder, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bar = LinearLayout(this)
-        fun key(label: String, action: () -> Unit) = GlassUi.text(this, label, 22f).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(10))
-            setOnClickListener { action() }
-            bar.addView(this, LinearLayout.LayoutParams(0, -2, 1f))
+        val bar = LinearLayout(this).apply { setBackgroundColor(Ios.SURFACE); gravity = Gravity.CENTER_VERTICAL }
+        fun key(name: String, action: () -> Unit) = Ios.icon(this, name, Ios.BLUE, action).also {
+            bar.addView(it, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
-        key("‹") { tab.web?.let { if (it.canGoBack()) it.goBack() } }
-        key("›") { tab.web?.let { if (it.canGoForward()) it.goForward() } }
-        key("↻") { tab.web?.reload() }
-        key("☆") { addBookmark() }
-        tabButton = key("1") { showTabs() }
-        key("⋯") { menu() }
+        key("back") { tab.web?.let { if (it.canGoBack()) it.goBack() } }
+        key("forward") { tab.web?.let { if (it.canGoForward()) it.goForward() } }
+        key("home") { goHome() }
+        key("download") { findVideos() }
+        tabButton = GlassUi.text(this, "1", 14f, Ios.BLUE, true).apply {
+            gravity = Gravity.CENTER
+            background = Ios.round(context, 0, 6, Ios.BLUE)
+            setOnClickListener { showTabs() }
+        }
+        bar.addView(FrameLayout(this).apply { addView(tabButton, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)) },
+            LinearLayout.LayoutParams(0, dp(48), 1f))
+        key("more") { menu() }
         root.addView(bar)
+        content = root
+        home = ScrollView(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         insets(root)
         setContentView(root)
         androidx.core.view.ViewCompat.requestApplyInsets(root)
+        askNotifications()
 
         VaultStore.list("tabs.dat").forEach { tabs.add(Tab(it.optString("url"), it.optString("title"))) }
         if (tabs.isEmpty()) tabs.add(Tab("", ""))
@@ -127,9 +150,27 @@ class BrowserActivity : GlassActivity() {
                 t.url = url
                 t.title = view.title.orEmpty()
                 record(url, t.title)
+                preview(view, url)
+            }
+        }
+        setDownloadListener { url, agent, disposition, mime, _ ->
+            confirmDownload(url, URLUtil.guessFileName(url, disposition, mime), mime.orEmpty(), agent)
+        }
+        setOnLongClickListener {
+            val hit = hitTestResult
+            val link = hit.extra
+            if (link == null || !link.startsWith("http")) false
+            else {
+                Ios.sheet(this@BrowserActivity, link, listOf(
+                    Ios.Item("Open in new tab") { newTab(); go(link) },
+                    Ios.Item("Download") { confirmDownload(link, URLUtil.guessFileName(link, null, null), mimeOf(link), settings.userAgentString) },
+                    Ios.Item("Add shortcut") { keep("shortcuts.dat", link, link) }))
+                true
             }
         }
         webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) = enterFullscreen(view, callback)
+            override fun onHideCustomView() = exitFullscreen()
             override fun onProgressChanged(view: WebView, value: Int) {
                 if (tabs.getOrNull(current) !== t) return
                 this@BrowserActivity.progress.progress = value
@@ -149,9 +190,10 @@ class BrowserActivity : GlassActivity() {
             if (tab.url.isNotEmpty()) web.loadUrl(tab.url)
         }
         holder.addView(web)
+        if (tab.url.isEmpty()) showHome()
         // Keep at most three live pages; others reload from their URL.
         tabs.filter { it.web != null && it !== tab }.dropLast(2).forEach { it.web?.destroy(); it.web = null }
-        tabButton.text = "▢ ${tabs.size}"
+        tabButton.text = "${tabs.size}"
         showAddress()
     }
 
@@ -167,6 +209,9 @@ class BrowserActivity : GlassActivity() {
         (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
             .hideSoftInputFromWindow(address.windowToken, 0)
         address.clearFocus()
+        keep("links.dat", target.url, target.query ?: input.trim())
+        holder.removeView(home)
+        tab.url = target.url
         tab.web?.loadUrl(target.url)
     }
 
@@ -191,10 +236,6 @@ class BrowserActivity : GlassActivity() {
 
     private fun dialog(title: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title)
 
-    private fun choose(title: String, labels: List<String>, pick: (Int) -> Unit) {
-        dialog(title).setItems(labels.toTypedArray()) { _, i -> pick(i) }.show()
-    }
-
     private fun newTab() {
         tabs.add(Tab("", ""))
         show(tabs.size - 1)
@@ -206,40 +247,199 @@ class BrowserActivity : GlassActivity() {
         show((if (index < current) current - 1 else current).coerceIn(0, tabs.size - 1))
     }
 
-    private fun showTabs() {
-        val labels = tabs.map { it.title.ifEmpty { it.url.ifEmpty { "New Tab" } } }
-        dialog("Tabs").setItems(labels.toTypedArray()) { _, i -> show(i) }
-            .setPositiveButton("New tab") { _, _ -> newTab() }
-            .setNeutralButton("Close current") { _, _ -> closeTab(current) }
-            .setNegativeButton("Close all") { _, _ ->
-                tabs.forEach { it.web?.destroy() }
-                tabs.clear()
-                newTab()
-            }.show()
+    private fun goHome() {
+        tab.url = ""
+        tab.title = ""
+        tab.web?.destroy()
+        tab.web = null
+        show(current)
     }
 
-    private fun menu() {
-        choose("Menu", listOf("Home", "Bookmarks", "History", "Search history", "Search engine", "Copy link", "Share link")) {
-            when (it) {
-                0 -> { tab.url = ""; tab.title = ""; tab.web?.destroy(); tab.web = null; show(current) }
-                1 -> saved("Bookmarks", "bookmarks.dat")
-                2 -> saved("History", "history.dat")
-                3 -> saved("Search history", "searches.dat")
-                4 -> choose("Search engine", Address.engines.keys.toList()) { i ->
-                    prefs.edit().putString("engine", Address.engines.keys.elementAt(i)).apply()
+    /** Appends once; an existing entry never moves. */
+    private fun keep(file: String, url: String, title: String) {
+        val items = VaultStore.list(file)
+        if (items.any { it.optString("url") == url }) return
+        VaultStore.save(file, items + JSONObject().put("url", url).put("title", title))
+    }
+
+    private fun showHome() {
+        holder.removeView(home)
+        home.removeAllViews()
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(24)) }
+        section(column, "Shortcuts", "shortcuts.dat")
+        section(column, "Bookmarks", "bookmarks.dat")
+        section(column, "Saved Links", "links.dat")
+        if (column.childCount == 0) column.addView(GlassUi.text(this, "Search or enter a website above", 15f, GlassUi.MUTED))
+        home.addView(column)
+        holder.addView(home)
+    }
+
+    private fun section(column: LinearLayout, title: String, file: String) {
+        val items = VaultStore.list(file)
+        if (items.isEmpty()) return
+        GlassUi.add(column, GlassUi.text(this, title, 21f, GlassUi.TEXT, true).apply { setPadding(0, dp(14), 0, 0) }, 8)
+        items.forEach { item ->
+            val url = item.optString("url")
+            val row = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = Ios.round(context, Ios.SURFACE, 16)
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                setOnClickListener { go(url) }
+                setOnLongClickListener {
+                    Ios.sheet(this@BrowserActivity, url, listOf(
+                        Ios.Item("Open in new tab") { newTab(); go(url) },
+                        Ios.Item("Delete", true) {
+                            VaultStore.save(file, VaultStore.list(file).filter { it.optString("url") != url })
+                            showHome()
+                        }))
+                    true
                 }
-                5 -> (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("link", tab.url))
-                6 -> {
-                    VaultLock.external = true
-                    startActivity(Intent.createChooser(
-                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tab.url), null))
+                Ios.press(this)
+            }
+            val image = VaultStore.thumb(url).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            val picture = if (image == null) Ios.icon(this, "globe") else ImageView(this).apply {
+                setImageBitmap(image)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = Ios.round(context, Ios.CELL, 9)
+                clipToOutline = true
+            }
+            row.addView(picture, LinearLayout.LayoutParams(dp(76), dp(50)))
+            val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+            text.addView(GlassUi.text(this, item.optString("title").ifEmpty { url }, 15f).apply { maxLines = 1 })
+            text.addView(GlassUi.text(this, Uri.parse(url).host.orEmpty(), 12f, GlassUi.MUTED).apply { maxLines = 1 })
+            row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
+            GlassUi.add(column, row, 8)
+        }
+    }
+
+    /** Small picture for a link: the page's video poster or share image, else a snapshot. */
+    private fun preview(view: WebView, url: String) {
+        if (!url.startsWith("http")) return
+        val script = "(function(){var v=document.querySelector('video[poster]');if(v)return v.poster;" +
+            "var m=document.querySelector('meta[property=\\\"og:image\\\"]');return m?m.content:''})()"
+        view.evaluateJavascript(script) { result ->
+            val image = result.orEmpty().trim('"').replace("\\/", "/")
+            if (image.startsWith("http")) thread {
+                runCatching {
+                    val conn = URL(image).openConnection()
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 10000
+                    val bitmap = conn.getInputStream().use { BitmapFactory.decodeStream(it) }!!
+                    saveThumb(url, bitmap)
                 }
+            } else if (view.width > 0 && view.height > 0 && view === tabs.getOrNull(current)?.web) {
+                val shot = Bitmap.createBitmap(240, 160, Bitmap.Config.RGB_565)
+                val canvas = Canvas(shot)
+                canvas.scale(240f / view.width, 240f / view.width)
+                canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+                view.draw(canvas)
+                saveThumb(url, shot)
             }
         }
     }
 
-    /** Bookmarks, history and searches: tap to open, long-press to delete. */
+    private fun saveThumb(url: String, bitmap: Bitmap) {
+        val height = maxOf(1, 240 * bitmap.height / bitmap.width)
+        val small = Bitmap.createScaledBitmap(bitmap, 240, height, true)
+        VaultStore.thumb(url).outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+    }
+
+    private fun mimeOf(url: String) = MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(MimeTypeMap.getFileExtensionFromUrl(url).lowercase()).orEmpty()
+
+    private fun confirmDownload(url: String, name: String, mime: String, agent: String) {
+        if (!url.startsWith("http")) {
+            Toast.makeText(this, "This link cannot be downloaded", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val type = mime.takeIf { it.isNotEmpty() && it != "application/octet-stream" } ?: mimeOf(url)
+        Ios.sheet(this, name, listOf(Ios.Item("Download") {
+            Downloads.add(applicationContext, url, name, type, agent, tab.url)
+            Toast.makeText(this, "Added to Downloads", Toast.LENGTH_SHORT).show()
+        }))
+    }
+
+    /** Offers direct video files found in the page. Streams and protected video are not downloadable. */
+    private fun findVideos() {
+        val web = tab.web ?: return
+        val script = "Array.from(document.querySelectorAll('video,video source')).map(function(v){return v.currentSrc||v.src})" +
+            ".filter(function(u){return /^https?:/.test(u)&&!/\\.(m3u8|mpd)/.test(u)}).join(' ')"
+        web.evaluateJavascript(script) { result ->
+            val links = result.orEmpty().trim('"').replace("\\/", "/").split(' ').filter { it.startsWith("http") }.distinct()
+            val items = links.map { link ->
+                val name = URLUtil.guessFileName(link, null, mimeOf(link).ifEmpty { "video/mp4" })
+                Ios.Item(name) { confirmDownload(link, name, mimeOf(link).ifEmpty { "video/mp4" }, web.settings.userAgentString) }
+            } + Ios.Item("Open Downloads") { startActivity(Intent(this, DownloadsActivity::class.java)) }
+            Ios.sheet(this, if (links.isEmpty()) "No downloadable video on this page" else "Videos on this page", items)
+        }
+    }
+
+    private fun enterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+        exitFullscreen()
+        val box = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        box.addView(view, FrameLayout.LayoutParams(-1, -1))
+        box.addView(Ios.icon(this, "rotate", 0xFFFFFFFF.toInt()) {
+            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(28), dp(10), 0) })
+        fullscreen = box
+        fullscreenCallback = callback
+        (window.decorView as ViewGroup).addView(box, ViewGroup.LayoutParams(-1, -1))
+        content.visibility = View.INVISIBLE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun exitFullscreen() {
+        val box = fullscreen ?: return
+        fullscreen = null
+        (window.decorView as ViewGroup).removeView(box)
+        content.visibility = View.VISIBLE
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+    }
+
+    private fun showTabs() {
+        val items = tabs.mapIndexed { i, t ->
+            val name = t.title.ifEmpty { t.url.ifEmpty { "New Tab" } }
+            Ios.Item(if (i == current) "● $name" else name) { show(i) }
+        } + listOf(
+            Ios.Item("New tab") { newTab() },
+            Ios.Item("Close current tab", true) { closeTab(current) },
+            Ios.Item("Close all tabs", true) {
+                tabs.forEach { it.web?.let { w -> holder.removeView(w); w.destroy() } }
+                tabs.clear()
+                newTab()
+            })
+        Ios.sheet(this, "${tabs.size} Tabs", items)
+    }
+
+    private fun menu() {
+        Ios.sheet(this, "Safari", listOf(
+            Ios.Item("Add bookmark") { addBookmark() },
+            Ios.Item("Add shortcut") { if (tab.url.isNotEmpty()) keep("shortcuts.dat", tab.url, tab.title) },
+            Ios.Item("Downloads") { startActivity(Intent(this, DownloadsActivity::class.java)) },
+            Ios.Item("History") { saved("History", "history.dat") },
+            Ios.Item("Search history") { saved("Search history", "searches.dat") },
+            Ios.Item("Search engine: $engine") {
+                Ios.sheet(this, "Search engine", Address.engines.keys.map { name ->
+                    Ios.Item(name) { prefs.edit().putString("engine", name).apply() }
+                })
+            },
+            Ios.Item("Copy link") {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("link", tab.url))
+            },
+            Ios.Item("Share link") {
+                VaultLock.external = true
+                startActivity(Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tab.url), null))
+            }))
+    }
+
+    /** History and searches: tap to open, long-press to delete. */
     private fun saved(title: String, file: String, filter: String = "") {
         val all = VaultStore.list(file)
         val items = all.filter { it.toString().contains(filter, true) }
@@ -275,7 +475,8 @@ class BrowserActivity : GlassActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        val web = if (ready) tab.web else null
+        if (fullscreen != null) { exitFullscreen(); return }
+        val web = if (ready && tab.url.isNotEmpty()) tab.web else null
         @Suppress("DEPRECATION")
         if (web?.canGoBack() == true) web.goBack() else super.onBackPressed()
     }

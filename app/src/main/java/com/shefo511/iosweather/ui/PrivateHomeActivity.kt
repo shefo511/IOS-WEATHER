@@ -1,7 +1,6 @@
 package com.shefo511.iosweather.ui
 
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
@@ -20,24 +19,13 @@ class PrivateHomeActivity : GlassActivity() {
             textSize = 15f; gravity = Gravity.CENTER; setTextColor(GlassUi.TEXT)
         })
         GlassUi.add(root, widget, 28)
-        val app = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setOnClickListener { startActivity(Intent(context, SettingsActivity::class.java)) }
-        }
-        val icon = GlassUi.text(this, "⚙\uFE0E", 38f).apply {
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xE6AEB6C4.toInt(), 0xE6555E6E.toInt())).apply {
-                cornerRadius = dp(17).toFloat()
-                setStroke(dp(1), 0x99FFFFFF.toInt())
-            }
-        }
-        app.addView(icon, LinearLayout.LayoutParams(dp(64), dp(64)))
-        app.addView(GlassUi.text(this, "Settings", 12f).apply { gravity = Gravity.CENTER })
-        root.addView(app, LinearLayout.LayoutParams(dp(78), -2))
-        root.addView(GlassUi.button(this, "Browser") { startActivity(Intent(this, BrowserActivity::class.java)) },
-            LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(18); gravity = Gravity.CENTER_HORIZONTAL })
+        val apps = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun tile(label: String, glyph: String, from: Long, to: Long, target: Class<*>) =
+            apps.addView(Ios.appTile(this, label, glyph, from.toInt(), to.toInt()) { startActivity(Intent(this, target)) },
+                LinearLayout.LayoutParams(0, -2, 1f))
+        tile("Safari", "globe", 0xFF3BC7FF, 0xFF0A63E0, BrowserActivity::class.java)
+        tile("Downloads", "download", 0xFF4CE07A, 0xFF129E45, DownloadsActivity::class.java)
+        tile("Settings", "gear", 0xFFAEB6C4, 0xFF4B5362, SettingsActivity::class.java)
+        root.addView(apps, LinearLayout.LayoutParams(-1, -2))
     }
 }

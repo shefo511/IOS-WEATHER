@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+- iOS-style icons, app tiles, action sheets, cleaner cards.
+- Downloads (background, pause/resume, progress), direct video download, player and fullscreen with rotate.
+- Start page: shortcuts, bookmarks, saved links in fixed order, previews.
+- Update download runs in background with MB and percent.
+
 ## 0.4.0
 - Private browser (first stage): tabs, session restore, bookmarks, history, search history, engine choice.
 - Data kept in a hidden storage folder. Downloads and private tabs not included yet.

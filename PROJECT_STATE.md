@@ -8,7 +8,8 @@
 - Browser: ACTIVE (full spec from user). 0.4.0 released early at user request.
 - Storage: hidden /.iosweather in shared storage (.nomedia), survives uninstall; media not encrypted, only extension changed; index/history scrambled.
 - Done: engine, address bar, tabs + restore, bookmarks, history, search history, engine choice.
-- Todo: downloads + video, private tabs, browser settings, tab previews, bookmark folders/rename, multi-delete, suggestions, site permissions, file upload, fullscreen video, offline/SSL error page, Safari glass polish.
+- Done in 0.5.0: downloads, direct video, fullscreen, start page, previews, UI pass (needs device feedback).
+- Todo: private tabs, browser settings, tab previews, bookmark folders/rename, multi-delete, suggestions, site permissions, file upload, offline/SSL error page, Safari glass polish.
 - Later: Photos (import), Camera, same folder, keep media order.
 
 ## Release

@@ -32,11 +32,11 @@ object GlassUi {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(c, 18), dp(c, 15), dp(c, 18), dp(c, 15))
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x66FFFFFF, 0x26D9E9FF, 0x38172D4C)).apply {
+            intArrayOf(0x30FFFFFF, 0x18FFFFFF, 0x1AFFFFFF)).apply {
             cornerRadius = dp(c, radius).toFloat()
-            setStroke(dp(c, 1), 0x70FFFFFF)
+            setStroke(1, 0x40FFFFFF)
         }
-        elevation = dp(c, 5).toFloat()
+        elevation = 0f
     }
     fun card(c: Context, radius: Int = 24) = glassCard(c, radius)
     fun keyBackground(c: Context) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,

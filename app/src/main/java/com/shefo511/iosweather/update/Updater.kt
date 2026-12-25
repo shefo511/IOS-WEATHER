@@ -20,13 +20,15 @@ object Updater {
     }
 
     /** Downloads the APK and returns it only if SHA-256, package and signer all match. */
-    fun download(context: Context, url: String, digest: String): File {
+    fun download(context: Context, url: String, digest: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): File {
         val file = File(context.cacheDir, "updates").apply { mkdirs() }.resolve("update.apk")
         val hash = MessageDigest.getInstance("SHA-256")
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15000
         conn.readTimeout = 30000
         try {
+            val total = conn.contentLengthLong
+            var done = 0L
             conn.inputStream.use { input ->
                 file.outputStream().use { out ->
                     val buffer = ByteArray(65536)
@@ -35,6 +37,8 @@ object Updater {
                         if (n < 0) break
                         hash.update(buffer, 0, n)
                         out.write(buffer, 0, n)
+                        done += n
+                        onProgress(done, total)
                     }
                 }
             }

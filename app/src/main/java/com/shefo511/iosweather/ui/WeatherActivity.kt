@@ -58,7 +58,7 @@ class WeatherActivity : AppCompatActivity() {
             setPadding(GlassUi.dp(this@WeatherActivity, 22), GlassUi.dp(this@WeatherActivity, 16), GlassUi.dp(this@WeatherActivity, 22), GlassUi.dp(this@WeatherActivity, 18))
         }
         GlassUi.add(hero, GlassUi.text(this, "PARTLY CLOUDY", 11f, 0xFFE0ECFC.toInt(), true), 0)
-        GlassUi.add(hero, GlassUi.text(this, "24°", 76f, 0xFFFFFFFF.toInt(), false), -2)
+        GlassUi.add(hero, GlassUi.text(this, "24°", 92f, 0xFFFFFFFF.toInt(), false).apply { typeface = android.graphics.Typeface.create("sans-serif-thin", 0) }, -2)
         GlassUi.add(hero, GlassUi.text(this, "Feels like 26°   ·   H:28°  L:18°", 13f, 0xFFE2ECF8.toInt()), 0)
         GlassUi.add(content, hero, 12)
 

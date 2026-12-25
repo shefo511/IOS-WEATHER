@@ -29,6 +29,11 @@ object VaultStore {
 
     private fun xor(b: ByteArray) = ByteArray(b.size) { (b[it].toInt() xor KEY[it % KEY.size].toInt()).toByte() }
 
+    /** Media keeps its bytes; only the extension hides it. */
+    fun media(id: String) = File(dir(), "files").apply { mkdirs() }.resolve("$id.dat")
+
+    fun thumb(url: String) = File(dir(), "thumbs").apply { mkdirs() }.resolve(Integer.toHexString(url.hashCode()) + ".dat")
+
     fun read(name: String): JSONArray {
         val file = File(dir(), name)
         if (!file.exists()) return JSONArray()
@@ -39,7 +44,7 @@ object VaultStore {
             }
     }
 
-    fun write(name: String, data: JSONArray) {
+    @Synchronized fun write(name: String, data: JSONArray) {
         val tmp = File(dir(), "$name.tmp")
         tmp.writeText(Base64.encodeToString(xor(data.toString().toByteArray()), Base64.NO_WRAP))
         tmp.renameTo(File(dir(), name))
