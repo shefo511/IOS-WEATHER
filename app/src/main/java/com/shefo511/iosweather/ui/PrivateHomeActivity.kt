@@ -37,5 +37,7 @@ class PrivateHomeActivity : GlassActivity() {
         app.addView(icon, LinearLayout.LayoutParams(dp(64), dp(64)))
         app.addView(GlassUi.text(this, "Settings", 12f).apply { gravity = Gravity.CENTER })
         root.addView(app, LinearLayout.LayoutParams(dp(78), -2))
+        root.addView(GlassUi.button(this, "Browser") { startActivity(Intent(this, BrowserActivity::class.java)) },
+            LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(18); gravity = Gravity.CENTER_HORIZONTAL })
     }
 }
