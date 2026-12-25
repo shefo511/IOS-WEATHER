@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- Tab grid with previews; history pages with Clear all.
+- Better video detection, size and frame per item, small ad files hidden, unencrypted HLS.
+- Thumbnails in Downloads.
+
 ## 0.5.0
 - iOS-style icons, app tiles, action sheets, cleaner cards.
 - Downloads (background, pause/resume, progress), direct video download, player and fullscreen with rotate.

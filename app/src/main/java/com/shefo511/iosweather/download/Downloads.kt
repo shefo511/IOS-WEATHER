@@ -25,10 +25,10 @@ object Downloads {
         VaultStore.save(FILE, all)
     }
 
-    @Synchronized fun add(c: Context, url: String, name: String, mime: String, agent: String, referer: String) {
+    @Synchronized fun add(c: Context, url: String, name: String, mime: String, agent: String, referer: String, hls: Boolean = false) {
         val id = System.currentTimeMillis().toString()
         val item = JSONObject().put("id", id).put("url", url).put("name", name).put("mime", mime)
-            .put("agent", agent).put("referer", referer).put("state", "running")
+            .put("agent", agent).put("referer", referer).put("state", "running").put("hls", hls)
         VaultStore.save(FILE, VaultStore.list(FILE) + item)
         start(c, id)
     }

@@ -80,6 +80,7 @@ class DownloadService : Service() {
         try {
             val item = Downloads.list().firstOrNull { it.optString("id") == id } ?: return
             val target = VaultStore.media(id)
+            if (item.optBoolean("hls")) { stream(id, item, target); return }
             var have = target.length()
             val url = item.getString("url")
             val conn = URL(url).openConnection() as HttpURLConnection
@@ -113,6 +114,37 @@ class DownloadService : Service() {
         } finally {
             Downloads.progress.remove(id)
         }
+    }
+
+    /** Appends stream segments; resumes from the last complete one. */
+    private fun stream(id: String, item: org.json.JSONObject, target: File) {
+        fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).also { c ->
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.setRequestProperty("User-Agent", item.optString("agent"))
+            c.setRequestProperty("Referer", item.optString("referer"))
+            Downloads.cookie(url)?.let { c.setRequestProperty("Cookie", it) }
+            check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
+        }
+        val url = item.getString("url")
+        val media = checkNotNull(Hls.media(url, open(url).inputStream.bufferedReader().use { it.readText() }))
+        var part = item.optInt("part")
+        var offset = item.optLong("offset")
+        java.io.RandomAccessFile(target, "rw").use { out ->
+            out.setLength(offset)
+            out.seek(offset)
+            while (part < media.parts.size && id !in Downloads.stop) {
+                open(media.parts[part]).inputStream.use { it.copyTo(object : java.io.OutputStream() {
+                    override fun write(b: Int) = out.write(b)
+                    override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                }) }
+                part++
+                offset = out.filePointer
+                Downloads.progress[id] = offset to offset / part * media.parts.size
+                Downloads.edit(id) { it.put("part", part).put("offset", offset) }
+            }
+        }
+        Downloads.edit(id) { it.put("state", if (part >= media.parts.size) "done" else "paused") }
     }
 
     private fun update(url: String, digest: String) {

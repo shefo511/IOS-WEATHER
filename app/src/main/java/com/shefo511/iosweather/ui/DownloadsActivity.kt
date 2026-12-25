@@ -55,7 +55,10 @@ class DownloadsActivity : GlassActivity() {
             val group = glassGroup(20)
             val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8)) }
             val video = item.optString("mime").startsWith("video")
-            line.addView(Ios.icon(this, if (video) "play" else "download"), LinearLayout.LayoutParams(dp(42), dp(42)))
+            val frame = if (video && item.optString("state") == "done") frame(item.optString("id")) else null
+            val picture = if (frame == null) Ios.icon(this, if (video) "play" else "download")
+                else ImageView(this).apply { setImageBitmap(frame); scaleType = ImageView.ScaleType.CENTER_CROP }
+            line.addView(picture, LinearLayout.LayoutParams(dp(72), dp(46)))
             val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
             text.addView(GlassUi.text(this, item.optString("name"), 15f).apply { maxLines = 2 })
             text.addView(GlassUi.text(this, state(item), 12f, GlassUi.MUTED))
@@ -65,6 +68,17 @@ class DownloadsActivity : GlassActivity() {
             group.setOnClickListener { tap(item) }
             GlassUi.add(list, group, 10)
         }
+    }
+
+    private val frames = HashMap<String, android.graphics.Bitmap?>()
+    private fun frame(id: String) = frames.getOrPut(id) {
+        runCatching {
+            val r = android.media.MediaMetadataRetriever()
+            r.setDataSource(VaultStore.media(id).path)
+            val b = r.getScaledFrameAtTime(3_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 240, 160)
+            r.release()
+            b
+        }.getOrNull()
     }
 
     private fun tap(item: JSONObject) {

@@ -2,7 +2,6 @@ package com.shefo511.iosweather.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -29,7 +28,10 @@ import com.shefo511.iosweather.browser.VaultStore
 import org.json.JSONObject
 
 class BrowserActivity : GlassActivity() {
-    private class Tab(var url: String, var title: String, var web: WebView? = null)
+    private class Tab(var url: String, var title: String, var web: WebView? = null) {
+        val media: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+        var shot: Bitmap? = null
+    }
 
     private val tabs = mutableListOf<Tab>()
     private var current = 0
@@ -142,7 +144,14 @@ class BrowserActivity : GlassActivity() {
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
                 request.url.scheme != "http" && request.url.scheme != "https"
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val link = request.url.toString()
+                if (MEDIA.containsMatchIn(link) && !ADS.containsMatchIn(request.url.host.orEmpty()) && t.media.size < 40)
+                    t.media.add(link)
+                return null
+            }
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                t.media.clear()
                 t.url = url
                 if (tabs.getOrNull(current) === t) showAddress()
             }
@@ -234,7 +243,6 @@ class BrowserActivity : GlassActivity() {
         Toast.makeText(this, "Bookmarked", Toast.LENGTH_SHORT).show()
     }
 
-    private fun dialog(title: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title)
 
     private fun newTab() {
         tabs.add(Tab("", ""))
@@ -359,19 +367,32 @@ class BrowserActivity : GlassActivity() {
         }))
     }
 
-    /** Offers direct video files found in the page. Streams and protected video are not downloadable. */
+    /** Media the page loaded or declares. Protected streams are refused by the picker. */
     private fun findVideos() {
         val web = tab.web ?: return
-        val script = "Array.from(document.querySelectorAll('video,video source')).map(function(v){return v.currentSrc||v.src})" +
-            ".filter(function(u){return /^https?:/.test(u)&&!/\\.(m3u8|mpd)/.test(u)}).join(' ')"
+        val current = tab
+        val script = "Array.from(document.querySelectorAll('video,video source,audio,a[href]'))" +
+            ".map(function(v){return v.currentSrc||v.src||v.href||''}).filter(function(u){return /^https?:/.test(u)}).join(' ')"
         web.evaluateJavascript(script) { result ->
-            val links = result.orEmpty().trim('"').replace("\\/", "/").split(' ').filter { it.startsWith("http") }.distinct()
-            val items = links.map { link ->
-                val name = URLUtil.guessFileName(link, null, mimeOf(link).ifEmpty { "video/mp4" })
-                Ios.Item(name) { confirmDownload(link, name, mimeOf(link).ifEmpty { "video/mp4" }, web.settings.userAgentString) }
-            } + Ios.Item("Open Downloads") { startActivity(Intent(this, DownloadsActivity::class.java)) }
-            Ios.sheet(this, if (links.isEmpty()) "No downloadable video on this page" else "Videos on this page", items)
+            val declared = result.orEmpty().trim('"').replace("\\/", "/").split(' ').filter { MEDIA.containsMatchIn(it) }
+            val links = (declared + synchronized(current.media) { current.media.toList() }).distinct()
+                .filter { it.startsWith("http") && !ADS.containsMatchIn(Uri.parse(it).host.orEmpty()) }
+            val poster = VaultStore.thumb(current.url).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            MediaPicker(this, web.settings.userAgentString, current.url, current.title, poster).show(links)
         }
+    }
+
+    private var panel: Panel? = null
+
+    private fun snapshot(t: Tab) {
+        val view = t.web ?: return
+        if (view.width == 0 || view.height == 0 || t.url.isEmpty()) return
+        val shot = Bitmap.createBitmap(300, 400, Bitmap.Config.RGB_565)
+        val canvas = Canvas(shot)
+        canvas.scale(300f / view.width, 300f / view.width)
+        canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+        view.draw(canvas)
+        t.shot = shot
     }
 
     private fun enterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
@@ -402,18 +423,39 @@ class BrowserActivity : GlassActivity() {
     }
 
     private fun showTabs() {
-        val items = tabs.mapIndexed { i, t ->
-            val name = t.title.ifEmpty { t.url.ifEmpty { "New Tab" } }
-            Ios.Item(if (i == current) "● $name" else name) { show(i) }
-        } + listOf(
-            Ios.Item("New tab") { newTab() },
-            Ios.Item("Close current tab", true) { closeTab(current) },
-            Ios.Item("Close all tabs", true) {
+        snapshot(tab)
+        val grid = Panel(this, "${tabs.size} Tabs", listOf(
+            Ios.Item("Close all", true) {
                 tabs.forEach { it.web?.let { w -> holder.removeView(w); w.destroy() } }
                 tabs.clear()
                 newTab()
-            })
-        Ios.sheet(this, "${tabs.size} Tabs", items)
+            },
+            Ios.Item("New tab") { newTab() }))
+        panel = grid
+        var row = LinearLayout(this)
+        tabs.forEachIndexed { i, t ->
+            if (i % 2 == 0) { row = LinearLayout(this); GlassUi.add(grid.body, row, 10) }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = Ios.round(context, Ios.CELL, 16, if (i == current) Ios.BLUE else 0x26FFFFFF)
+                setPadding(dp(6), dp(2), dp(6), dp(6))
+                setOnClickListener { grid.dismiss(); show(i) }
+            }
+            val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            head.addView(GlassUi.text(this, t.title.ifEmpty { t.url.ifEmpty { "New Tab" } }, 12f).apply { maxLines = 1 },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(Ios.icon(this, "close", GlassUi.MUTED) { grid.dismiss(); closeTab(i); showTabs() },
+                LinearLayout.LayoutParams(dp(34), dp(34)))
+            card.addView(head)
+            val image = t.shot ?: VaultStore.thumb(t.url).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+            card.addView(ImageView(this).apply {
+                if (image != null) setImageBitmap(image) else setImageDrawable(Ios.Icon("globe", GlassUi.MUTED))
+                scaleType = if (image != null) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.CENTER_INSIDE
+            }, LinearLayout.LayoutParams(-1, dp(190)))
+            row.addView(card, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }
+        if (tabs.size % 2 == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        grid.show()
     }
 
     private fun menu() {
@@ -440,30 +482,37 @@ class BrowserActivity : GlassActivity() {
     }
 
     /** History and searches: tap to open, long-press to delete. */
-    private fun saved(title: String, file: String, filter: String = "") {
+    private fun saved(title: String, file: String) {
         val all = VaultStore.list(file)
-        val items = all.filter { it.toString().contains(filter, true) }
-        val labels = items.map { it.optString("title").ifEmpty { it.optString("q").ifEmpty { it.optString("url") } } }
-        val box = dialog(title).setItems(labels.toTypedArray()) { _, i ->
-            go(items[i].optString("q").ifEmpty { items[i].optString("url") })
-        }.setPositiveButton("Close", null)
-            .setNeutralButton("Search") { _, _ ->
-                val input = EditText(this)
-                dialog(title).setView(input)
-                    .setPositiveButton("OK") { _, _ -> saved(title, file, input.text.toString()) }.show()
+        val page = Panel(this, title, listOf(Ios.Item("Clear all", true) {
+            Ios.sheet(this, "Clear $title?", listOf(Ios.Item("Clear all", true) { VaultStore.save(file, emptyList()) }))
+        }))
+        panel = page
+        if (all.isEmpty()) page.body.addView(GlassUi.text(this, "Nothing here yet", 15f, GlassUi.MUTED))
+        all.take(300).forEach { item ->
+            val label = item.optString("title").ifEmpty { item.optString("q").ifEmpty { item.optString("url") } }
+            val line = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = Ios.round(context, Ios.SURFACE, 14)
+                setPadding(dp(14), dp(6), dp(4), dp(6))
+                setOnClickListener { page.dismiss(); go(item.optString("q").ifEmpty { item.optString("url") }) }
             }
-            .setNegativeButton("Clear all") { _, _ ->
-                dialog("Clear $title?").setPositiveButton("Clear") { _, _ -> VaultStore.save(file, emptyList()) }
-                    .setNegativeButton("Cancel", null).show()
-            }.create()
-        box.show()
-        box.listView.setOnItemLongClickListener { _, _, i, _ ->
-            all.remove(items[i])
-            VaultStore.save(file, all)
-            box.dismiss()
-            saved(title, file, filter)
-            true
+            line.addView(GlassUi.text(this, label, 15f).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
+            line.addView(Ios.icon(this, "close", GlassUi.MUTED) {
+                all.remove(item)
+                VaultStore.save(file, all)
+                page.dismiss()
+                saved(title, file)
+            }, LinearLayout.LayoutParams(dp(38), dp(38)))
+            GlassUi.add(page.body, line, 6)
         }
+        page.show()
+    }
+
+    override fun onStop() {
+        panel?.dismiss()
+        panel = null
+        super.onStop()
     }
 
     override fun onPause() {
@@ -484,5 +533,10 @@ class BrowserActivity : GlassActivity() {
     override fun onDestroy() {
         tabs.forEach { it.web?.destroy() }
         super.onDestroy()
+    }
+
+    private companion object {
+        val MEDIA = Regex("\\.(mp4|m4v|webm|mov|mkv|m3u8|mp3|m4a)(\\?|$)", RegexOption.IGNORE_CASE)
+        val ADS = Regex("doubleclick|googlesyndication|adservice|exoclick|adnxs|popads|trafficjunky|juicyads|(^|\\.)ads?\\.")
     }
 }
