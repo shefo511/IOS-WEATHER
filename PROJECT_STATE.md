@@ -30,6 +30,9 @@ Last updated: 2026-12-25
 - Added cloud launcher vector icon.
 - Device rendering, animation smoothness, and small-screen fit still require real-device verification.
 
+## Latest CI result
+- Redesign commit `297002857a5f4d8fb5abef3b2a9dfa1795dbe4f9` failed Kotlin compilation in `GlassUi.kt` and `WeatherActivity.kt`; both compiler errors are being corrected in the next commit. No APK was produced for this redesign.
+
 ## Outstanding
 - Validate build and tests after redesign.
 - Install and inspect on user's Galaxy A15; no device test claimed yet.

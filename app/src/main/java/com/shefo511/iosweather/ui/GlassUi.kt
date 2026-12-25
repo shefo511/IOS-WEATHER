@@ -77,7 +77,7 @@ class AnimatedWeatherView(context: Context) : View(context) {
         paint.color = 0xFFFFD994.toInt()
         canvas.drawCircle(sunX, sunY, sunR, paint)
         paint.color = 0x66FFF0C9
-        paint.strokeWidth = dp(2).toFloat()
+        paint.strokeWidth = dp(2f)
         for (i in 0..7) {
             val a = Math.PI * i / 4.0
             val x1 = sunX + kotlin.math.cos(a).toFloat() * sunR * 1.25f

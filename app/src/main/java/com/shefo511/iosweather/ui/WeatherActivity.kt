@@ -157,7 +157,7 @@ class WeatherActivity : AppCompatActivity() {
         }
         GlassUi.add(keypad, cancel, 0)
         val lp = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-            setMargins(GlassUi.dp(this, 12), 0, GlassUi.dp(this, 12), GlassUi.dp(this, 20))
+            setMargins(GlassUi.dp(this@WeatherActivity, 12), 0, GlassUi.dp(this@WeatherActivity, 12), GlassUi.dp(this@WeatherActivity, 20))
         }
         root.addView(keypad, lp)
         keypad.animate().alpha(1f).translationY(0f).setDuration(280).setInterpolator(DecelerateInterpolator()).start()

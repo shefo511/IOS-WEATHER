@@ -14,5 +14,8 @@
 - Real-device visual and interaction verification remains pending.
 - Debug APK remains development-only; no production signing identity or public release is established.
 
+### CI correction
+- First redesign CI run exposed two Kotlin compile errors; fixes are being committed and require a fresh successful CI run before distributing an APK.
+
 ## 0.1.0-dev
 - Initial native Android app, Cairo weather screen, PIN vault, private home, wallpaper/settings foundations and CI.
