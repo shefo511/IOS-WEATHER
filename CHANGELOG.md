@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Vault locks again when the app leaves the screen or is restarted by Android.
+
 ## 0.3.0
 - Liquid Glass vault: new home, Settings, wallpapers (6 presets + own photo, now actually applied).
 - iOS-style passcode screen; change passcode (requires old one).

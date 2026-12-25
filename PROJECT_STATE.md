@@ -12,5 +12,6 @@
 - Signed with a permanent key from GitHub Secrets (ANDROID_*).
 
 ## Pending
+- Verify 0.3.1 auto-lock on device (Home, recents, photo picker, update install).
 - Real-device check on Galaxy A15; end-to-end in-app update test.
 - Security review.

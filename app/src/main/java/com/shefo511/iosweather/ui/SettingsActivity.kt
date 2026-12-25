@@ -74,6 +74,7 @@ class SettingsActivity : GlassActivity() {
     private fun download(url: String, digest: String) {
         if (!packageManager.canRequestPackageInstalls()) {
             status.text = "Allow installs from this app, then tap again."
+            VaultLock.external = true
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
@@ -86,6 +87,7 @@ class SettingsActivity : GlassActivity() {
                 val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
                 runOnUiThread {
                     status.text = "Ready to install."
+                    VaultLock.external = true
                     startActivity(Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

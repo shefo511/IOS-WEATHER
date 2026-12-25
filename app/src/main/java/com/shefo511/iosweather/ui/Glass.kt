@@ -103,9 +103,34 @@ class GlassDrawable(private val view: View, private val radius: Float) : Drawabl
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
+/** Vault re-locks whenever the app leaves the screen, and starts locked after process death. */
+object VaultLock {
+    var locked = true
+    var started = 0
+    /** Set before opening a system screen we expect to return from. */
+    var external = false
+}
+
 /** Base for every vault screen: wallpaper, safe insets, screenshot protection. */
 open class GlassActivity : AppCompatActivity() {
     private lateinit var wall: ImageView
+
+    override fun onStart() {
+        super.onStart()
+        VaultLock.started++
+        VaultLock.external = false
+        if (VaultLock.locked) {
+            startActivity(android.content.Intent(this, WeatherActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            finish()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        VaultLock.started--
+        if (VaultLock.started == 0 && !isChangingConfigurations && !VaultLock.external) VaultLock.locked = true
+    }
 
     fun screen(): LinearLayout {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)

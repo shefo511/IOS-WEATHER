@@ -128,7 +128,10 @@ class WeatherActivity : AppCompatActivity() {
                 kotlin.concurrent.thread {
                     val ok = vault.tryPin(prefs, pin)
                     runOnUiThread {
-                        if (ok) startActivity(Intent(this, PrivateHomeActivity::class.java))
+                        if (ok) {
+                            VaultLock.locked = false
+                            startActivity(Intent(this, PrivateHomeActivity::class.java))
+                        }
                         else Toast.makeText(this, "No results found", Toast.LENGTH_SHORT).show()
                     }
                 }

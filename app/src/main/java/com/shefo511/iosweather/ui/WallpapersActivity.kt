@@ -39,7 +39,7 @@ class WallpapersActivity : GlassActivity() {
             GlassUi.add(root, line, 10)
         }
         val more = glassGroup()
-        more.addView(row("Choose from your photos") { picker.launch(arrayOf("image/*")) })
+        more.addView(row("Choose from your photos") { VaultLock.external = true; picker.launch(arrayOf("image/*")) })
         GlassUi.add(root, more, 0)
     }
 }
